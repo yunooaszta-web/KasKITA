@@ -1134,9 +1134,22 @@
         return `${parseInt(parts[2], 10)} ${months[mIdx] || parts[1]} ${parts[0]}`;
       }
 
+      function getActiveRole() {
+        return (state.session && state.session.role) ? state.session.role : 'user';
+      }
+
+      function getTxStorageKey() {
+        return `${STORAGE_KEY}_${getActiveRole()}`;
+      }
+
+      function getKwtStorageKey() {
+        return `${KWT_STORAGE_KEY}_${getActiveRole()}`;
+      }
+
       function loadTransactions() {
+        state.transactions = [];
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
+          const raw = localStorage.getItem(getTxStorageKey());
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) state.transactions = parsed;
@@ -1148,7 +1161,7 @@
 
       function saveTransactions() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transactions));
+          localStorage.setItem(getTxStorageKey(), JSON.stringify(state.transactions));
         } catch (e) {
           // Ignore storage errors
         }
@@ -1188,10 +1201,11 @@
         const url = getGasUrl();
         if (!url || !url.startsWith('https://')) return;
         try {
+          const bodyWithRole = Object.assign({ role: getActiveRole() }, payload);
           await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(bodyWithRole)
           });
         } catch (e) {
           showToast('Gagal kirim ke Google Sheets (tersimpan lokal)', 'error');
@@ -1205,7 +1219,8 @@
           return;
         }
         try {
-          const res = await fetch(url + '?action=getAll');
+          const role = encodeURIComponent(getActiveRole());
+          const res = await fetch(`${url}?action=getAll&role=${role}`);
           const data = await res.json();
           if (data && data.status === 'ok') {
             if (Array.isArray(data.transactions)) {
@@ -2271,7 +2286,19 @@
           }
           if (adminAddBox) adminAddBox.classList.toggle('hidden', !isAdmin);
           if (clearBtn) clearBtn.classList.toggle('hidden', !isAdmin);
+
+          // Muat data khusus role yang sedang login (Admin vs User terpisah)
+          loadTransactions();
+          loadKwitansiQueue();
+          renderSummary();
+          renderList();
+          renderKwitansiQueue();
+          renderLaporan();
+          renderCalendar();
+          if (state.activeTab === 'ringkasan') renderCharts();
         } else {
+          state.transactions = [];
+          state.kwitansiQueue = [];
           loginScreen.classList.remove('hidden');
           appShell.classList.add('hidden');
           if (mobileNav) mobileNav.classList.add('hidden');
@@ -2461,13 +2488,14 @@
 
       function saveKwitansiQueue() {
         try {
-          localStorage.setItem(KWT_STORAGE_KEY, JSON.stringify(state.kwitansiQueue));
+          localStorage.setItem(getKwtStorageKey(), JSON.stringify(state.kwitansiQueue));
         } catch (e) {}
       }
 
       function loadKwitansiQueue() {
+        state.kwitansiQueue = [];
         try {
-          const raw = localStorage.getItem(KWT_STORAGE_KEY);
+          const raw = localStorage.getItem(getKwtStorageKey());
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) state.kwitansiQueue = parsed.slice(0, 5);
