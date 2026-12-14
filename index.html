@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nota Pengeluaran — Catatan Keuangan Harian</title>
+  <title>KAS-Kita — Catatan Keuangan & Kwitansi</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -113,6 +113,47 @@
   <!-- Toast Notification -->
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
 
+  <!-- GAS Database Settings Modal -->
+  <div id="gas-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 animate-pop border border-slate-100">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Database Google Sheets</h3>
+            <p class="text-[11px] text-slate-500">Hubungkan ke URL Web App Google Apps Script</p>
+          </div>
+        </div>
+        <button id="gas-modal-close" type="button" class="btn-tactile ripple-dark w-8 h-8 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="gas-url-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">URL Web App GAS (/exec)</label>
+          <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+        </div>
+        <div id="gas-status-box" class="text-[11px] font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-600 flex items-center gap-2">
+          <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
+          <span id="gas-status-text">Belum terhubung (mode penyimpanan lokal)</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button id="gas-sync-now" type="button" class="btn-tactile ripple-dark py-2.5 px-3 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs hover:bg-indigo-100 flex items-center justify-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 icon-bounce"></i>
+            <span>Tarik Data</span>
+          </button>
+          <button id="gas-save-btn" type="button" class="btn-tactile py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 shadow-md shadow-emerald-200 flex items-center justify-center gap-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5 icon-bounce"></i>
+            <span>Simpan URL</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirmation Modal -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 animate-pop border border-slate-100">
@@ -146,10 +187,17 @@
           <p class="text-xs text-slate-500 font-medium">Catat arus kas cepat & rapi</p>
         </div>
       </div>
-      <button id="btn-export-csv" type="button" title="Ekspor ke CSV" class="btn-tactile ripple-dark flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm hover:border-indigo-300 hover:text-indigo-600">
-        <i data-lucide="download" class="w-4 h-4 icon-bounce"></i>
-        <span>CSV</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button id="btn-gas-settings" type="button" title="Database Google Sheets" class="btn-tactile ripple-dark flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm hover:border-emerald-300 hover:text-emerald-600">
+          <span id="gas-dot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+          <i data-lucide="database" class="w-4 h-4 icon-bounce"></i>
+          <span class="hidden xs:inline">Sheets</span>
+        </button>
+        <button id="btn-export-csv" type="button" title="Ekspor ke CSV" class="btn-tactile ripple-dark flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm hover:border-indigo-300 hover:text-indigo-600">
+          <i data-lucide="download" class="w-4 h-4 icon-bounce"></i>
+          <span>CSV</span>
+        </button>
+      </div>
     </header>
 
     <!-- Live Jam WIB (Waktu Indonesia Barat) -->
@@ -675,6 +723,7 @@
     (function () {
       const STORAGE_KEY = 'nota_pengeluaran_data_v1';
       const KWT_STORAGE_KEY = 'nota_kwitansi_queue_v1';
+      const GAS_URL_KEY = 'nota_gas_webapp_url_v1';
 
       // Category metadata (icon + color classes)
       const CATEGORY_META = {
@@ -754,6 +803,74 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.transactions));
         } catch (e) {
           // Ignore storage errors
+        }
+      }
+
+      function getGasUrl() {
+        try {
+          return localStorage.getItem(GAS_URL_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function setGasUrl(url) {
+        try {
+          localStorage.setItem(GAS_URL_KEY, url.trim());
+        } catch (e) {}
+      }
+
+      function updateGasIndicator() {
+        const url = getGasUrl();
+        const dot = document.getElementById('gas-dot');
+        const statusText = document.getElementById('gas-status-text');
+        const statusBox = document.getElementById('gas-status-box');
+        if (url && url.startsWith('https://')) {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          if (statusText) statusText.textContent = 'Terhubung ke Google Sheets';
+          if (statusBox) statusBox.className = 'text-[11px] font-semibold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 flex items-center gap-2';
+        } else {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+          if (statusText) statusText.textContent = 'Belum terhubung (mode penyimpanan lokal)';
+          if (statusBox) statusBox.className = 'text-[11px] font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-600 flex items-center gap-2';
+        }
+      }
+
+      async function pushToGAS(payload) {
+        const url = getGasUrl();
+        if (!url || !url.startsWith('https://')) return;
+        try {
+          await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+        } catch (e) {
+          showToast('Gagal kirim ke Google Sheets (tersimpan lokal)', 'error');
+        }
+      }
+
+      async function pullFromGAS(silent = false) {
+        const url = getGasUrl();
+        if (!url || !url.startsWith('https://')) {
+          if (!silent) showToast('Masukkan URL Web App GAS terlebih dahulu', 'error');
+          return;
+        }
+        try {
+          const res = await fetch(url + '?action=getAll');
+          const data = await res.json();
+          if (data && data.status === 'ok') {
+            if (Array.isArray(data.transactions)) {
+              state.transactions = data.transactions;
+              saveTransactions();
+              renderSummary();
+              if (state.activeTab === 'riwayat') renderList();
+              if (state.activeTab === 'ringkasan') renderCharts();
+            }
+            if (!silent) showToast('Data berhasil disinkronkan dari Google Sheets!');
+          }
+        } catch (e) {
+          if (!silent) showToast('Gagal mengambil data dari Google Sheets', 'error');
         }
       }
 
@@ -1303,6 +1420,7 @@
           state.transactions.unshift(entry);
           saveTransactions();
           renderSummary();
+          pushToGAS({ action: 'addTransaction', data: entry });
 
           // Reset amount & note
           nominalInput.value = '';
@@ -1367,9 +1485,12 @@
         document.getElementById('modal-confirm').addEventListener('click', () => {
           if (state.pendingClearAll) {
             state.transactions = [];
+            pushToGAS({ action: 'clearTransactions' });
             showToast('Semua catatan dihapus');
           } else if (state.pendingDeleteId) {
-            state.transactions = state.transactions.filter(t => t.id !== state.pendingDeleteId);
+            const delId = state.pendingDeleteId;
+            state.transactions = state.transactions.filter(t => t.id !== delId);
+            pushToGAS({ action: 'deleteTransaction', id: delId });
             showToast('Transaksi dihapus');
           }
           saveTransactions();
@@ -1390,8 +1511,48 @@
         // Kwitansi Init
         initKwitansi();
 
+        // GAS Modal & Sync Init
+        initGasSettings();
+
         renderSummary();
         refreshIcons();
+      }
+
+      function initGasSettings() {
+        const modal = document.getElementById('gas-modal');
+        const urlInput = document.getElementById('gas-url-input');
+        urlInput.value = getGasUrl();
+        updateGasIndicator();
+
+        document.getElementById('btn-gas-settings').addEventListener('click', () => {
+          urlInput.value = getGasUrl();
+          updateGasIndicator();
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+
+        document.getElementById('gas-modal-close').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+
+        document.getElementById('gas-save-btn').addEventListener('click', () => {
+          const val = urlInput.value.trim();
+          if (val && !val.startsWith('https://script.google.com/')) {
+            showToast('URL harus berawalan https://script.google.com/', 'error');
+            return;
+          }
+          setGasUrl(val);
+          updateGasIndicator();
+          showToast(val ? 'URL Google Sheets tersimpan!' : 'Koneksi Google Sheets diputus');
+          if (val) pullFromGAS(false);
+        });
+
+        document.getElementById('gas-sync-now').addEventListener('click', () => pullFromGAS(false));
+
+        if (getGasUrl()) {
+          pullFromGAS(true);
+        }
       }
 
       // Live Jam Indonesia Bagian Barat (WIB)
@@ -1678,6 +1839,7 @@
           state.kwitansiQueue.push(item);
           saveKwitansiQueue();
           renderKwitansiQueue();
+          pushToGAS({ action: 'addKwitansi', data: item });
           document.getElementById('kwt-no').value = nextKwitansiNo();
           showToast(`Kwitansi ditambahkan (${state.kwitansiQueue.length}/5)`);
         });
